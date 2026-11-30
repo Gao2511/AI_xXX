@@ -1,30 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { TeamInfo } from "@team/contracts";
+import { useEffect, useMemo, useState } from "react";
+import type { MemberSummary, TeamInfo } from "@team/contracts";
 import { FooterSection } from "@/components/FooterSection";
 import { HeroSection } from "@/components/HeroSection";
+import { MemberCard } from "@/components/MemberCard";
 import { Navbar } from "@/components/Navbar";
+import { RoleFilter, type RoleFilterValue } from "@/components/RoleFilter";
 import { getTeamApiClient } from "@/lib/api";
 
 export default function HomePage() {
   const [team, setTeam] = useState<TeamInfo | null>(null);
-  const [isLoadingTeam, setIsLoadingTeam] = useState(true);
+  const [members, setMembers] = useState<MemberSummary[]>([]);
+  const [selectedRole, setSelectedRole] = useState<RoleFilterValue>("ALL");
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     const client = getTeamApiClient();
 
-    client
-      .getTeam()
-      .then((data) => {
-        if (active) setTeam(data);
+    Promise.all([client.getTeam(), client.listMembers()])
+      .then(([teamData, membersData]) => {
+        if (!active) return;
+        setTeam(teamData);
+        setMembers(membersData);
       })
       .catch(() => {
-        // Fallback overview remains visible; detailed error handling added in #5
+        // Error fallback UI & retry handled in #5
       })
       .finally(() => {
-        if (active) setIsLoadingTeam(false);
+        if (active) setIsLoading(false);
       });
 
     return () => {
@@ -32,13 +37,62 @@ export default function HomePage() {
     };
   }, []);
 
+  const visibleMembers = useMemo(() => {
+    if (selectedRole === "ALL") return members;
+    return members.filter((member) => member.role === selectedRole);
+  }, [members, selectedRole]);
+
+  const roleCounts = useMemo<Partial<Record<RoleFilterValue, number>>>(() => {
+    const counts: Partial<Record<RoleFilterValue, number>> = {
+      ALL: members.length,
+      PM: 0,
+      BA: 0,
+      FE: 0,
+      BE: 0,
+    };
+    for (const member of members) {
+      counts[member.role] = (counts[member.role] ?? 0) + 1;
+    }
+    return counts;
+  }, [members]);
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar teamName={team?.name} />
       <main className="flex-1">
-        <HeroSection team={team} isLoading={isLoadingTeam} />
-        <section id="members" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-          <h2 className="text-2xl font-bold text-slate-900">Đội ngũ thành viên (PM, BA, FE, BE)</h2>
+        <HeroSection team={team} isLoading={isLoading} />
+
+        <section id="members" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-indigo-600">
+                Đội ngũ nòng cốt
+              </p>
+              <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                4 Thành viên (PM, BA, FE, BE)
+              </h2>
+              <p className="mt-2 max-w-xl text-sm text-slate-600 sm:text-base">
+                Chọn vai trò để lọc nhanh hoặc nhấn vào từng thẻ thành viên để xem kinh nghiệm, dự án tiêu biểu và kênh liên hệ.
+              </p>
+            </div>
+            <RoleFilter
+              selectedRole={selectedRole}
+              onSelectRole={setSelectedRole}
+              counts={roleCounts}
+            />
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {visibleMembers.map((member) => (
+              <MemberCard
+                key={member.id}
+                member={member}
+                onSelectMember={() => {
+                  // Detail modal connected in #5
+                }}
+              />
+            ))}
+          </div>
         </section>
       </main>
       <FooterSection teamName={team?.name} contactEmail={team?.contactEmail} />
