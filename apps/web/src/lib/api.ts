@@ -1,0 +1,11 @@
+import { createTeamApiClient, type TeamApiClient } from "@team/contracts";
+
+export function getApiBaseUrl(): string {
+  return process.env["NEXT_PUBLIC_API_BASE_URL"] ?? "http://localhost:4000";
+}
+
+export function getTeamApiClient(): TeamApiClient {
+  return createTeamApiClient({
+    baseUrl: getApiBaseUrl(),
+  });
+}
