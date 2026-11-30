@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -61,16 +61,17 @@ describe("TeamDirectoryApp (AC1-AC5 full flow)", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toBeInTheDocument();
 
+    const modal = within(dialog);
     await waitFor(() => {
-      expect(screen.getByText(/Kinh nghiệm làm việc/i)).toBeInTheDocument();
-      expect(screen.getByText(/Dự án tiêu biểu/i)).toBeInTheDocument();
+      expect(modal.getByText(/Kinh nghiệm làm việc/i)).toBeInTheDocument();
+      expect(modal.getByText(/Dự án tiêu biểu/i)).toBeInTheDocument();
     });
 
-    const linkedinLink = screen.getByRole("link", { name: /LinkedIn/i });
+    const linkedinLink = modal.getByRole("link", { name: /LinkedIn/i });
     expect(linkedinLink).toHaveAttribute("target", "_blank");
     expect(linkedinLink).toHaveAttribute("rel", "noopener noreferrer");
 
-    const emailLink = screen.getByRole("link", { name: /^Email$/i });
+    const emailLink = modal.getByRole("link", { name: /^Email$/i });
     expect(emailLink).toHaveAttribute("href", "mailto:bao.fe@novacore-demo.example.com");
 
     await user.keyboard("{Escape}");
